@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">کربن | Carbon</string>
+    <string name="title_activity_main">کربن | Carbon</string>
+    <string name="package_name">app.carbon.media</string>
+    <string name="custom_url_scheme">app.carbon.media</string>
+</resources>
