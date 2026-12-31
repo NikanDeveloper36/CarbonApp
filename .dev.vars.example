@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars for local `wrangler dev` and set a strong
+# admin password. .dev.vars is git-ignored — never commit real secrets.
+# In production set it with:  wrangler secret put ADMIN_PASSWORD
+# (On first successful admin login the Worker stores a salted PBKDF2 hash
+# in the D1 `settings` table; after that the stored hash takes precedence
+# and the password can be changed from the admin panel.)
+ADMIN_PASSWORD=change-me-use-a-strong-password

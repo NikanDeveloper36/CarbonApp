@@ -1,0 +1,106 @@
+{
+  "dependencies": {
+    "@capacitor/core": "^7.6.11",
+    "lucide-react": "^0.545.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@cloudflare/workers-types": "^4.20241218.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^35.7.5",
+    "electron-builder": "^26.18.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0",
+    "wrangler": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "carbon",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "db:init:local": "wrangler d1 execute carbon-db --local --file=./schema.sql",
+    "db:init:remote": "wrangler d1 execute carbon-db --remote --file=./schema.sql",
+    "deploy": "npm run build && wrangler deploy",
+    "dev": "vite",
+    "dev:worker": "wrangler dev",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "build:app": "vite build --mode app",
+    "cap:sync": "npm run build:app && cap sync",
+    "app:android": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "app:desktop": "npm run build:app && electron-builder",
+    "app:linux": "npm run build:app && electron-builder --linux AppImage deb",
+    "app:windows": "npm run build:app && electron-builder --win nsis portable",
+    "app:mac": "npm run build:app && electron-builder --mac dmg zip"
+  },
+  "type": "module",
+  "version": "1.0.0",
+  "productName": "Carbon",
+  "description": "کربن | Carbon — رسانه گیمینگ، فوتبال، اخبار و اتاق‌های ویس زنده",
+  "main": "electron/main.cjs",
+  "author": {
+    "name": "Carbon Media",
+    "email": "carbon@example.com"
+  },
+  "build": {
+    "appId": "app.carbon.media",
+    "productName": "Carbon",
+    "artifactName": "Carbon-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network",
+      "icon": "build/icon.png",
+      "synopsis": "کربن | Carbon",
+      "syncDesktopName": true,
+      "maintainer": "Carbon Media <carbon@example.com>"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "کربن | Carbon"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.entertainment",
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "کربن برای اتاق‌های ویس به میکروفون نیاز دارد تا بتوانید با دیگران صحبت کنید."
+      }
+    }
+  },
+  "homepage": "https://carbon.nikancraft33.workers.dev/",
+  "desktopName": "app.carbon.media"
+}
