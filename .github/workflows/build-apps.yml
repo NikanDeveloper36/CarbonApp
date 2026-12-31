@@ -52,7 +52,7 @@ jobs:
           python3 scripts/prepare-assets.py
       - run: npm run build:app
       - name: Linux x64 + arm64 + armv7l (AppImage + deb)
-        run: npx electron-builder --linux AppImage deb --x64 --arm64 --armv7l
+        run: npx electron-builder --linux AppImage deb --x64 --arm64 --armv7l --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: carbon-linux
@@ -73,7 +73,7 @@ jobs:
           python3 scripts/prepare-assets.py
       - run: npm run build:app
       - name: Windows x64 + ia32 (32-bit) + arm64 installers
-        run: npx electron-builder --win nsis portable --x64 --ia32 --arm64
+        run: npx electron-builder --win nsis portable --x64 --ia32 --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: carbon-windows
@@ -94,7 +94,7 @@ jobs:
       - name: macOS Intel x64 + Apple Silicon arm64 + universal (unsigned)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dmg zip --x64 --arm64 --universal
+        run: npx electron-builder --mac dmg zip --x64 --arm64 --universal --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: carbon-macos
