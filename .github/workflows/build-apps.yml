@@ -1,0 +1,164 @@
+name: Build Carbon apps (all platforms)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: npm ci
+      - name: Generate binary assets (icons, splash, fonts, images)
+        run: |
+          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/prepare-assets.py
+      - run: npm run cap:sync
+      - name: Build debug APK (all ABIs: arm64-v8a, armeabi-v7a, x86, x86_64)
+        working-directory: android
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carbon-android-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generate binary assets (icons, splash, fonts, images)
+        run: |
+          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/prepare-assets.py
+      - run: npm run build:app
+      - name: Linux x64 + arm64 + armv7l (AppImage + deb)
+        run: npx electron-builder --linux AppImage deb --x64 --arm64 --armv7l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carbon-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generate binary assets (icons, splash, fonts, images)
+        run: |
+          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/prepare-assets.py
+      - run: npm run build:app
+      - name: Windows x64 + ia32 (32-bit) + arm64 installers
+        run: npx electron-builder --win nsis portable --x64 --ia32 --arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carbon-windows
+          path: release/*.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generate binary assets (icons, splash, fonts, images)
+        run: |
+          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/prepare-assets.py
+      - run: npm run build:app
+      - name: macOS Intel x64 + Apple Silicon arm64 + universal (unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dmg zip --x64 --arm64 --universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carbon-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generate binary assets (icons, splash, fonts, images)
+        run: |
+          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/prepare-assets.py
+      - run: npm run cap:sync
+      - name: Install CocoaPods dependencies
+        working-directory: ios/App
+        run: pod install
+      - name: Build iOS app without code signing (arm64)
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Package unsigned IPA (needs signing before installing on a real iPhone)
+        run: |
+          mkdir -p Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r Carbon-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carbon-ios-unsigned
+          path: Carbon-unsigned.ipa
+
+  release:
+    name: Publish GitHub Release v1.0.0
+    needs: [android, linux, windows, macos, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Create or update release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Carbon 1.0.0
+          fail_on_unmatched_files: true
+          files: release-assets/**
+          body: |
+            # 🧡 کربن | Carbon 1.0.0
+            رسانه مستقل گیمینگ، فوتبال و فناوری با اتاق‌های ویس زنده.
+            Independent gaming, football & tech media with live voice rooms.
+
+            | سیستم‌عامل / OS | معماری / Architecture | حداقل نسخه / Minimum |
+            |---|---|---|
+            | Android | arm64-v8a, armeabi-v7a, x86, x86_64 (یک APK) | Android 6 (API 23) |
+            | iOS | arm64 | iOS 14 |
+            | Windows | x64, ia32 (32-bit), arm64 — نصاب NSIS + Portable | Windows 10 |
+            | macOS | Intel x64, Apple Silicon arm64, Universal — DMG + Zip | macOS 11 |
+            | Linux | x64, arm64, armv7l — AppImage + deb | Ubuntu 20.04+ (x64) |
+
+            ⚠️ محدودیت امضا: نسخه macOS بدون امضا و نوتارایز است؛ اولین اجرا راست‌کلیک ← Open.
+            نسخه iOS بدون امضاست و نصب روی آیفون واقعی نیازمند امضای Apple Developer است.
+            ⚠️ Signing limits: the macOS build is unsigned/not notarized (first launch: right-click → Open).
+            The iOS IPA is unsigned and needs Apple Developer signing to install on a real iPhone.
